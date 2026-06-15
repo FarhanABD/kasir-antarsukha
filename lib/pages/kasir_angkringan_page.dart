@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../models/menu_model.dart';
 import '../services/api_service.dart';
 import 'receipt_preview_page.dart';
-import '../services/thermal_printer_service.dart';
+import '../services/printer_service.dart';
+import 'package:hive/hive.dart';
+import 'dart:convert';
 
 class KasirAngkringanPage extends StatefulWidget {
   const KasirAngkringanPage({super.key});
@@ -86,11 +88,11 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
           total: total,
           bayar: bayarFix,
           onPrint: () async {
-            await ThermalPrinterService.printStruk(
+            await PrinterService.printAngkringan(
               storeName: "ANGKRINGAN ANTARSUKHA",
               cashier: selectedKasir!,
               payment: paymentMethod!,
-              items: itemsForPrint, // ✅ FIX
+              items: itemsForPrint,
               total: total,
               bayar: bayarFix,
             );
@@ -108,6 +110,16 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
     });
   }
 
+  void loadHoldTransactions() {
+    final box = Hive.box('hold_transactions');
+
+    setState(() {
+      holdTransactions = box.values.map((e) {
+        return Map<String, dynamic>.from(e);
+      }).toList();
+    });
+  }
+
   void hitungKembalian() {
     if (paymentMethod == 'Cash') {
       final bayar = int.tryParse(bayarController.text) ?? 0;
@@ -119,18 +131,18 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
     }
   }
 
-  void holdTransaction() {
+  void holdTransaction() async {
     if (cart.isEmpty) return;
 
-    setState(() {
-      holdTransactions.add({
-        'kasir': selectedKasir,
-        'payment': paymentMethod,
-        'printer': selectedPrinter,
-        'cart': List.from(cart),
-        'total': total,
-        'time': DateTime.now(),
-      });
+    final box = Hive.box('hold_transactions');
+
+    await box.add({
+      'kasir': selectedKasir,
+      'payment': paymentMethod,
+      'printer': selectedPrinter,
+      'cart': jsonEncode(cart), // 🔥 FIX
+      'total': total,
+      'time': DateTime.now().toString(),
     });
 
     resetForm();
@@ -148,18 +160,25 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
   }
 
   void bukaHoldDialog() {
+    final box = Hive.box('hold_transactions');
+
+    final data = box.values.map((e) {
+      return Map<String, dynamic>.from(e);
+    }).toList();
+
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Transaksi Ditahan'),
         content: SizedBox(
           width: 300,
-          child: holdTransactions.isEmpty
+          child: data.isEmpty
               ? const Text('Tidak ada transaksi ditahan')
               : ListView.builder(
-                  itemCount: holdTransactions.length,
+                  itemCount: data.length,
                   itemBuilder: (context, index) {
-                    final t = holdTransactions[index];
+                    final t = data[index];
+
                     return ListTile(
                       title: Text('${t['kasir']} - Rp ${t['total']}'),
                       subtitle: Text(t['time'].toString().substring(11, 16)),
@@ -168,11 +187,15 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                           selectedKasir = t['kasir'];
                           paymentMethod = t['payment'];
                           selectedPrinter = t['printer'];
-                          cart = List<Map<String, dynamic>>.from(t['cart']);
+                          cart = List<Map<String, dynamic>>.from(
+                            jsonDecode(t['cart']),
+                          );
                           total = t['total'];
-                          holdTransactions.removeAt(index);
+
+                          box.deleteAt(index); // 🔥 hapus dari Hive
                           hitungKembalian();
                         });
+
                         Navigator.pop(context);
                       },
                     );
@@ -187,6 +210,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
   void initState() {
     super.initState();
     loadMenus();
+    loadHoldTransactions();
   }
 
   Future<void> loadMenus() async {
@@ -394,25 +418,6 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                                 ),
                               ),
                             ],
-
-                            const SizedBox(height: 12),
-
-                            DropdownButtonFormField(
-                              value: selectedPrinter,
-                              decoration: const InputDecoration(
-                                labelText: 'Pilih Printer',
-                              ),
-                              items: ['Printer A', 'Printer B']
-                                  .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) =>
-                                  setState(() => selectedPrinter = v),
-                            ),
                           ],
                         ),
                       ),

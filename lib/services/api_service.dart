@@ -10,20 +10,28 @@ class ApiService {
 
   // ================= MENU =================
   static Future<List<MenuModel>> fetchMenus() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/menus'),
-      headers: {'Accept': 'application/json'},
-    );
+    try {
+      print("REQUEST MENU");
 
-    print("MENU STATUS: ${res.statusCode}");
-    print("MENU BODY: ${res.body}");
+      final res = await http.get(
+        Uri.parse('$baseUrl/menus'),
+        headers: {'Accept': 'application/json'},
+      );
 
-    if (res.statusCode == 200) {
-      final jsonData = json.decode(res.body);
-      final List list = jsonData['data'];
-      return list.map((e) => MenuModel.fromJson(e)).toList();
-    } else {
-      throw Exception('Failed load menus');
+      print("STATUS = ${res.statusCode}");
+      print("BODY = ${res.body}");
+
+      if (res.statusCode == 200) {
+        final jsonData = jsonDecode(res.body);
+        final List list = jsonData['data'];
+
+        return list.map((e) => MenuModel.fromJson(e)).toList();
+      }
+
+      throw Exception("Gagal Ambil Menu");
+    } catch (e) {
+      print("ERROR MENU = $e");
+      rethrow;
     }
   }
 
@@ -42,24 +50,25 @@ class ApiService {
       final List list = jsonData['data'];
       return list.map((e) => ServiceModel.fromJson(e)).toList();
     } else {
-      throw Exception('Failed load services');
+      throw Exception('Gagal Ambil Layanan');
     }
   }
 
   static Future<bool> saveBarberTransaction(Map data) async {
-    final res = await http.post(
+    final response = await http.post(
       Uri.parse("$baseUrl/transaction/barber"),
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
+      headers: {"Content-Type": "application/json"},
       body: jsonEncode(data),
     );
 
-    print("STATUS: ${res.statusCode}");
-    print("BODY: ${res.body}");
+    print("STATUS: ${response.statusCode}");
+    print("BODY: ${response.body}");
 
-    return res.statusCode == 200 || res.statusCode == 201;
+    if (response.statusCode == 200) {
+      return true;
+    }
+
+    return false;
   }
 
   static Future<bool> saveAngkringanTransaction(
@@ -87,8 +96,9 @@ class ApiService {
       print("PAYLOAD: ${jsonEncode(payload)}");
 
       return res.statusCode == 200 || res.statusCode == 201;
-    } catch (e) {
-      print("ERROR API: $e");
+    } catch (e, stackTrace) {
+      print("ERROR API : $e");
+      print(stackTrace);
       return false;
     }
   }
@@ -125,5 +135,41 @@ class ApiService {
     } else {
       return null;
     }
+  }
+
+  static Future fetchBarberTransactions({
+    String? kasir,
+    String? tanggal,
+  }) async {
+    final query = {
+      if (kasir != null) "kasir": kasir,
+      if (tanggal != null) "tanggal": tanggal,
+    };
+
+    final uri = Uri.parse(
+      "$baseUrl/transactions/barber",
+    ).replace(queryParameters: query);
+
+    final res = await http.get(uri);
+
+    return jsonDecode(res.body);
+  }
+
+  static Future fetchAngkringanTransactions({
+    String? kasir,
+    String? tanggal,
+  }) async {
+    final query = {
+      if (kasir != null) "kasir": kasir,
+      if (tanggal != null) "tanggal": tanggal,
+    };
+
+    final uri = Uri.parse(
+      "$baseUrl/transactions/angkringan",
+    ).replace(queryParameters: query);
+
+    final res = await http.get(uri);
+
+    return jsonDecode(res.body);
   }
 }

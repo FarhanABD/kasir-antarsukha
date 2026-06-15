@@ -82,9 +82,16 @@ class ReceiptPreviewBarber extends StatelessWidget {
 
                     const SizedBox(height: 8),
                     const Text(
-                      "TERIMA KASIH 🙏",
+                      "WIFI : antarsukha1",
                       style: TextStyle(fontSize: 10),
                     ),
+                    const Text(
+                      "Password : 12341234",
+                      style: TextStyle(fontSize: 10),
+                    ),
+
+                    const SizedBox(height: 6),
+                    const Text("TERIMA KASIH", style: TextStyle(fontSize: 10)),
                   ],
                 ),
               ),
@@ -98,7 +105,10 @@ class ReceiptPreviewBarber extends StatelessWidget {
               label: const Text("CETAK STRUK"),
               onPressed: () async {
                 await onPrint();
-                Navigator.popUntil(context, (route) => route.isFirst);
+
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
               },
             ),
           ),

@@ -86,7 +86,7 @@ class LoginPage extends StatelessWidget {
                   TextField(
                     controller: emailController,
                     decoration: InputDecoration(
-                      labelText: "Username",
+                      labelText: "Email",
                       prefixIcon: const Icon(Icons.person),
                       filled: true,
                       fillColor: isDark ? Colors.grey[900] : Colors.grey[100],

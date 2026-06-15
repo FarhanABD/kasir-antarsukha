@@ -1,65 +1,49 @@
 import 'package:flutter/material.dart';
-import 'pages/mode_page.dart';
-import 'pages/login_page.dart';
-import 'core/storage/auth_storage.dart';
+import 'pages/dashboard_page.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-// Global theme controller
-final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-void main() {
-  runApp(const MyApp());
+  await Hive.initFlutter();
+  await Hive.openBox('hold_transactions');
+
+  runApp(MyApp());
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
-
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
 class _MyAppState extends State<MyApp> {
-  Widget _startPage = const Scaffold(
-    body: Center(child: CircularProgressIndicator()),
-  );
+  ThemeMode _themeMode = ThemeMode.light;
 
-  @override
-  void initState() {
-    super.initState();
-    checkLogin();
-  }
-
-  void checkLogin() async {
-    final token = await AuthStorage.getToken();
-
+  void toggleTheme() {
     setState(() {
-      if (token != null) {
-        _startPage = ModePage();
-      } else {
-        _startPage = LoginPage();
-      }
+      _themeMode = _themeMode == ThemeMode.light
+          ? ThemeMode.dark
+          : ThemeMode.light;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeNotifier,
-      builder: (_, ThemeMode currentMode, __) {
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          title: 'POS Multi-Mode',
-          theme: ThemeData(
-            brightness: Brightness.light,
-            primarySwatch: Colors.orange,
-          ),
-          darkTheme: ThemeData(
-            brightness: Brightness.dark,
-            primarySwatch: Colors.orange,
-          ),
-          themeMode: currentMode,
-          home: _startPage,
-        );
-      },
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        primarySwatch: Colors.orange,
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        primarySwatch: Colors.orange,
+      ),
+      home: DashboardPage(
+        initialMode: "POS Angkringan",
+        onToggleTheme: toggleTheme, // 🔥 kirim fungsi
+      ),
     );
   }
 }

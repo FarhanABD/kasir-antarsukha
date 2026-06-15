@@ -3,7 +3,7 @@ import '../services/api_service.dart';
 import 'receipt_preview_barber.dart';
 import '../models/barber_model.dart';
 import '../models/service_model.dart';
-import '../services/thermal_printer_service.dart';
+import '../services/printer_service.dart';
 
 class KasirBarberPage extends StatefulWidget {
   const KasirBarberPage({super.key});
@@ -153,12 +153,12 @@ class _KasirBarberPageState extends State<KasirBarberPage> {
       "barber_id": selectedBarberId,
       "diskon": int.tryParse(diskonController.text) ?? 0,
       "total": total,
-      "payment": paymentMethod, // ⬅️ SESUAI BACKEND
-      "services": selectedServices
+      "metode_pembayaran": paymentMethod,
+      "nama_kasir": selectedKasir,
+      "items": selectedServices
           .map((e) => {"service_id": e['service_id'], "price": e['price']})
           .toList(),
     };
-
     final success = await ApiService.saveBarberTransaction(payload);
 
     if (!mounted || !success) {
@@ -184,11 +184,11 @@ class _KasirBarberPageState extends State<KasirBarberPage> {
           total: total,
           bayar: bayarFix,
           onPrint: () async {
-            await ThermalPrinterService.printStruk(
-              storeName: "ANTARSUKHA BARBER",
+            await PrinterService.printBarber(
+              shopName: "ANTARSUKHA BARBER",
               cashier: selectedKasir!,
-              payment: paymentMethod!,
-              items: servicesForPrint,
+              barber: getSelectedBarberName(),
+              services: servicesForPrint,
               total: total,
               bayar: bayarFix,
             );
