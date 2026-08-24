@@ -7,10 +7,35 @@ import 'package:intl/intl.dart';
 class PrinterService {
   static BluetoothDevice? selectedDevice;
   static BluetoothCharacteristic? targetCharacteristic;
+  static StreamSubscription<BluetoothConnectionState>? _connectionSubscription;
+  static final StreamController<bool> _connectionController = StreamController<bool>.broadcast();
+
+  static Stream<bool> get connectionStream => _connectionController.stream;
+
+  static bool get isConnected => selectedDevice != null && targetCharacteristic != null;
+
+  static String get connectedDeviceName {
+    if (selectedDevice == null) return "";
+    final String pName = selectedDevice!.platformName;
+    if (pName.isNotEmpty) return pName;
+    final String aName = selectedDevice!.advName;
+    if (aName.isNotEmpty) return aName;
+    return selectedDevice!.remoteId.str;
+  }
 
   /// ================= SCAN =================
   static Stream<List<ScanResult>> scan() {
     return FlutterBluePlus.scanResults;
+  }
+
+  static Stream<bool> get isScanning => FlutterBluePlus.isScanning;
+
+  static Future<List<BluetoothDevice>> getSystemDevices() async {
+    try {
+      return await FlutterBluePlus.systemDevices([]);
+    } catch (_) {
+      return [];
+    }
   }
 
   static String rupiah(int number) {
@@ -22,40 +47,82 @@ class PrinterService {
   }
 
   static Future<void> startScan() async {
-    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 4));
+    await stopScan();
+    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 8));
   }
 
   static Future<void> stopScan() async {
-    await FlutterBluePlus.stopScan();
+    try {
+      await FlutterBluePlus.stopScan();
+    } catch (_) {}
   }
 
   /// ================= CONNECT =================
   static Future<void> connect(BluetoothDevice device) async {
-    selectedDevice = device;
+    await stopScan();
+    
+    // Disconnect existing if different
+    if (selectedDevice != null && selectedDevice != device) {
+      await disconnect();
+    }
 
-    await device.connect(autoConnect: false);
+    await device.connect(
+      autoConnect: false,
+      timeout: const Duration(seconds: 10),
+    );
 
-    await Future.delayed(const Duration(seconds: 1));
+    try {
+      await device.requestMtu(223);
+    } catch (_) {}
+
+    await Future.delayed(const Duration(milliseconds: 500));
 
     List<BluetoothService> services = await device.discoverServices();
 
+    BluetoothCharacteristic? foundChar;
     for (var service in services) {
       for (var characteristic in service.characteristics) {
-        if (characteristic.properties.write ||
-            characteristic.properties.writeWithoutResponse) {
-          targetCharacteristic = characteristic;
-          return;
+        if (characteristic.properties.writeWithoutResponse ||
+            characteristic.properties.write) {
+          foundChar = characteristic;
+          break;
         }
       }
+      if (foundChar != null) break;
     }
 
-    throw Exception("Characteristic write tidak ditemukan");
+    if (foundChar == null) {
+      await device.disconnect();
+      throw Exception("Characteristic write tidak ditemukan pada printer ini.");
+    }
+
+    selectedDevice = device;
+    targetCharacteristic = foundChar;
+
+    // Listen for disconnection
+    await _connectionSubscription?.cancel();
+    _connectionSubscription = device.connectionState.listen((state) {
+      if (state == BluetoothConnectionState.disconnected) {
+        selectedDevice = null;
+        targetCharacteristic = null;
+        _connectionController.add(false);
+      }
+    });
+
+    _connectionController.add(true);
   }
 
   static Future<void> disconnect() async {
-    await selectedDevice?.disconnect();
+    await _connectionSubscription?.cancel();
+    _connectionSubscription = null;
+    if (selectedDevice != null) {
+      try {
+        await selectedDevice!.disconnect();
+      } catch (_) {}
+    }
     selectedDevice = null;
     targetCharacteristic = null;
+    _connectionController.add(false);
   }
 
   /// ================= SAFE WRITE (CHUNKING) =================
@@ -64,14 +131,16 @@ class PrinterService {
       throw Exception("Printer belum terhubung");
     }
 
-    const chunkSize = 20; // BLE limit
+    const chunkSize = 20; // BLE standard chunk size
+
+    final bool withoutResponse = targetCharacteristic!.properties.writeWithoutResponse;
 
     for (int i = 0; i < bytes.length; i += chunkSize) {
       final chunk = bytes.sublist(i, min(i + chunkSize, bytes.length));
 
-      await targetCharacteristic!.write(chunk, withoutResponse: true);
+      await targetCharacteristic!.write(chunk, withoutResponse: withoutResponse);
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future.delayed(const Duration(milliseconds: 50));
     }
   }
 
@@ -171,8 +240,6 @@ class PrinterService {
 
     bytes += generator.feed(2);
     bytes += generator.cut();
-
-    print("PRINTING ${bytes.length} bytes");
 
     await _writeBytes(bytes);
   }
@@ -276,7 +343,7 @@ class PrinterService {
 
   static Future<void> testPrint() async {
     if (targetCharacteristic == null) {
-      throw Exception("Printer belum terhubung");
+      throw Exception("Printer belum terhubung. Silakan sambungkan printer terlebih dahulu.");
     }
 
     final profile = await CapabilityProfile.load();

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // 🔥 TAMBAHAN
-import '../services/printer_service.dart';
+import 'package:intl/intl.dart';
 
 class ReceiptPreviewPage extends StatelessWidget {
   final String storeName;
@@ -50,11 +49,7 @@ class ReceiptPreviewPage extends StatelessWidget {
           right,
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: bold
-                ? bold
-                      ? FontWeight.bold
-                      : FontWeight.normal
-                : FontWeight.normal,
+            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
           ),
         ),
       ],
@@ -138,69 +133,34 @@ class ReceiptPreviewPage extends StatelessWidget {
           /// ================= BUTTON AREA =================
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Column(
-              children: [
-                /// 🔥 TEST PRINTER BUTTON
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.bluetooth),
-                  label: const Text("TEST PRINTER"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: () async {
-                    try {
-                      await PrinterService.testPrint();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Test print berhasil"),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Gagal: $e"),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  },
-                ),
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.print),
+              label: const Text("CETAK STRUK"),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () async {
+                try {
+                  await onPrint();
 
-                const SizedBox(height: 12),
-
-                /// CETAK STRUK BUTTON
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.print),
-                  label: const Text("CETAK STRUK"),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: () async {
-                    try {
-                      await onPrint();
-
-                      if (context.mounted) {
-                        Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          '/dashboard',
-                          (route) => false,
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Gagal print: $e"),
-                            backgroundColor: Colors.red,
-                          ),
-                        );
-                      }
-                    }
-                  },
-                ),
-              ],
+                  if (context.mounted) {
+                    Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      '/dashboard',
+                      (route) => false,
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text("Gagal print: $e"),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+              },
             ),
           ),
         ],

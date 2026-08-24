@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../models/menu_model.dart';
 import '../services/api_service.dart';
 import 'receipt_preview_page.dart';
@@ -21,6 +22,15 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
 
   final TextEditingController bayarController = TextEditingController();
   final TextEditingController searchMenuController = TextEditingController();
+
+  String rupiah(dynamic number) {
+    final value = double.tryParse(number.toString()) ?? 0;
+    return NumberFormat.currency(
+      locale: 'id',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(value);
+  }
 
   List<Map<String, dynamic>> cart = [];
   int total = 0;
@@ -95,6 +105,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
               items: itemsForPrint,
               total: total,
               bayar: bayarFix,
+              kembali: selisihBayar,
             );
 
             resetForm(); // 🔥 reset SETELAH cetak
@@ -180,7 +191,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                     final t = data[index];
 
                     return ListTile(
-                      title: Text('${t['kasir']} - Rp ${t['total']}'),
+                      title: Text('${t['kasir']} - ${rupiah(t['total'])}'),
                       subtitle: Text(t['time'].toString().substring(11, 16)),
                       onTap: () {
                         setState(() {
@@ -271,7 +282,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                         children: filteredMenus.map((menu) {
                           return ListTile(
                             title: Text(menu.nama),
-                            trailing: Text('Rp ${menu.harga}'),
+                            trailing: Text(rupiah(menu.harga)),
                             onTap: () {
                               setState(() {
                                 final index = cart.indexWhere(
@@ -459,7 +470,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                                 children: cart.map((e) {
                                   return ListTile(
                                     title: Text(e['name']),
-                                    subtitle: Text('Rp ${e['price']}'),
+                                    subtitle: Text(rupiah(e['price'])),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
@@ -517,7 +528,7 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                       children: [
                         const Text('TOTAL'),
                         Text(
-                          'Rp $total',
+                          rupiah(total),
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -527,8 +538,8 @@ class _KasirAngkringanPageState extends State<KasirAngkringanPage> {
                         if (paymentMethod == 'Cash')
                           Text(
                             selisihBayar >= 0
-                                ? 'Kembalian: Rp $selisihBayar'
-                                : 'Kurang: Rp ${selisihBayar.abs()}',
+                                ? 'Kembalian: ${rupiah(selisihBayar)}'
+                                : 'Kurang: ${rupiah(selisihBayar.abs())}',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: selisihBayar >= 0

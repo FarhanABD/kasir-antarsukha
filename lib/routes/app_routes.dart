@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
 import '../pages/mode_page.dart';
 
-final routes = {'/': (context) => ModePage()};
+final Map<String, WidgetBuilder> routes = {
+  '/': (context) => const ModePage(),
+};

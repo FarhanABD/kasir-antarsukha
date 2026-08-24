@@ -5,7 +5,7 @@ import 'package:kasir_antarsukha/main.dart';
 
 void main() {
   testWidgets('App loads test', (WidgetTester tester) async {
-    await tester.pumpWidget(MyApp(isLoggedIn: false));
+    await tester.pumpWidget(MyApp());
 
     expect(find.byType(MaterialApp), findsOneWidget);
   });
